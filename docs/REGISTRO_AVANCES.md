@@ -148,3 +148,13 @@ Bitácora cronológica de la reorganización del proyecto y construcción del ba
 ## 13. Backend NestJS (`backend/`) — Paso 12: Suite de Tests E2E
 
 - Creada la suite [cropfind.e2e-spec.ts](file:///C:/Users/SOPORTE03/Pictures/Nueva carpeta/Ajustes Cropfind/CropFind-2.0/backend/test/cropfind.e2e-spec.ts) (`vitest` + `supertest`) cubriendo `/health`, autenticación, rechazo `400` de campos vacíos, `VerifiedGuard` (`403`), publicación de productos, control de stock en inventario, pedidos con cálculo de total en servidor y seguimientos.
+
+---
+
+## 14. Frontend (`frontend/`) — Paso 13: Validación en vivo, prevención de errores y usabilidad en formularios
+
+- Creados [validators.js](file:///C:/Users/SOPORTE03/Pictures/Nueva carpeta/Ajustes Cropfind/CropFind-2.0/frontend/src/shared/utils/validators.js) (`onlyDigits`, `stripSpaces`, `validateEmailField`, `validateRequiredText`, `validateNumericLength`) y [FieldHint.jsx](file:///C:/Users/SOPORTE03/Pictures/Nueva carpeta/Ajustes Cropfind/CropFind-2.0/frontend/src/shared/components/ui/FieldHint.jsx) para mostrar ayudas informativas y errores específicos debajo de cada campo.
+- Aplicados en `AuthPage.jsx` (`LoginForm` y `RegisterForm`), `AddProductModal.jsx`, `StockMovementModal.jsx`, `SampleRequestModal.jsx` y `MyLocalPage.jsx` (`VerificationUploadForm` y `SettingsPanel`):
+  - Bloqueo de letras/símbolos en campos numéricos (NIT, teléfono, precios, cantidades) y de espacios en correos.
+  - Asterisco `*` en campos obligatorios, validación al modificar/salir (`onBlur`) y limpieza inmediata al corregir.
+  - Botón principal deshabilitado si faltan obligatorios, hay errores o no hay cambios al editar, mostrando texto de carga durante el envío y manteniendo el formulario abierto si ocurre error.

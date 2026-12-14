@@ -4,6 +4,8 @@ import { createPortal } from 'react-dom';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { apiRequest, USE_API } from '@/shared/services/apiClient';
+import FieldHint from '@/shared/components/ui/FieldHint';
+import { onlyDigits, validateNumericLength, validateRequiredText } from '@/shared/utils/validators';
 import {
   ArrowDownLeft,
   ArrowRight,
@@ -398,57 +400,123 @@ function DocumentsPanel({ user, documents, onSave }) {
         )}
 
         {!user?.verified && !isPending && (
-          <form onSubmit={handleSubmit} className="mt-8 grid gap-5 border-t border-stone-100 pt-6 sm:grid-cols-2">
-            <label className="text-xs font-bold text-stone-700">
-              NIT / Identificación de la Empresa
-              <input
-                value={nit}
-                onChange={(event) => setNit(event.target.value)}
-                required
-                maxLength={30}
-                placeholder="Ej. 901.458.789-1"
-                className="mt-2 w-full rounded-xl border border-stone-200 bg-white px-3.5 py-3 text-sm text-stone-900 outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15"
-              />
-            </label>
-            <label className="text-xs font-bold text-stone-700">
-              Tipo de Certificado / Documento
-              <select
-                value={documentType}
-                onChange={(event) => setDocumentType(event.target.value)}
-                required
-                className="mt-2 w-full rounded-xl border border-stone-200 bg-white px-3.5 py-3 text-sm text-stone-900 outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15"
-              >
-                <option value="">Selecciona un tipo</option>
-                {DOCUMENT_TYPES.map((type) => <option key={type} value={type}>{type}</option>)}
-              </select>
-            </label>
-            <label className="text-xs font-bold text-stone-700 sm:col-span-2">
-              Adjuntar Archivo Digital (PDF / Imagen)
-              <span className="mt-2 flex cursor-pointer items-center gap-3 rounded-xl border border-dashed border-stone-300 p-4 text-sm text-stone-600 transition hover:border-emerald-500 hover:bg-emerald-50/30">
-                <Upload className="h-5 w-5 text-emerald-600 shrink-0" />
-                <span className="truncate">{fileName || 'Haga clic para seleccionar archivo (PDF, JPG, PNG)'}</span>
-                <input
-                  type="file"
-                  accept=".pdf,image/*"
-                  className="sr-only"
-                  onChange={(event) => {
-                    setFileName(event.target.files?.[0]?.name || '');
-                    event.target.value = '';
-                  }}
-                />
-              </span>
-            </label>
-            <button
-              type="submit"
-              disabled={!documentType || !fileName.trim() || !nit.trim()}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-800 px-6 py-3.5 text-sm font-bold text-white shadow-md transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-40 sm:col-span-2 sm:justify-self-start"
-            >
-              Enviar para Revisión <ArrowRight className="h-4 w-4" />
-            </button>
-          </form>
+          <VerificationUploadForm
+            initialNit={nit}
+            documentType={documentType}
+            setDocumentType={setDocumentType}
+            fileName={fileName}
+            setFileName={setFileName}
+            onNitChange={setNit}
+            onSubmit={handleSubmit}
+          />
         )}
       </div>
     </section>
+  );
+}
+
+function VerificationUploadForm({
+  initialNit,
+  documentType,
+  setDocumentType,
+  fileName,
+  setFileName,
+  onNitChange,
+  onSubmit,
+}) {
+  const [touched, setTouched] = useState({});
+  const [submitting, setSubmitting] = useState(false);
+
+  const nitError = validateNumericLength(initialNit, { label: 'el NIT', min: 7, max: 15 });
+  const typeError = documentType ? '' : 'Selecciona el tipo de documento.';
+  const fileError = fileName.trim() ? '' : 'Adjunta un archivo PDF o imagen.';
+  const isValid = !nitError && !typeError && !fileError;
+
+  const submitForm = async (event) => {
+    event.preventDefault();
+    setTouched({ nit: true, type: true, file: true });
+    if (!isValid || submitting) return;
+    setSubmitting(true);
+    try {
+      await onSubmit(event);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <form onSubmit={submitForm} noValidate className="mt-8 grid gap-5 border-t border-stone-100 pt-6 sm:grid-cols-2">
+      <div>
+        <label className="text-xs font-bold text-stone-700">
+          NIT / Identificación de la Empresa <span className="text-red-500">*</span>
+          <input
+            type="text"
+            inputMode="numeric"
+            value={initialNit}
+            onChange={(event) => onNitChange(onlyDigits(event.target.value, 15))}
+            onBlur={() => setTouched((t) => ({ ...t, nit: true }))}
+            required
+            maxLength={15}
+            placeholder="901458789"
+            className={`mt-2 w-full rounded-xl border bg-white px-3.5 py-3 text-sm text-stone-900 outline-none transition focus:ring-2 ${
+              touched.nit && nitError
+                ? 'border-red-400 focus:border-red-500 focus:ring-red-500/15'
+                : 'border-stone-200 focus:border-emerald-600 focus:ring-emerald-600/15'
+            }`}
+          />
+        </label>
+        <FieldHint touched={touched.nit} error={nitError} hint="Solo números · 7 a 15 dígitos" />
+      </div>
+      <div>
+        <label className="text-xs font-bold text-stone-700">
+          Tipo de Certificado / Documento <span className="text-red-500">*</span>
+          <select
+            value={documentType}
+            onChange={(event) => { setDocumentType(event.target.value); setTouched((t) => ({ ...t, type: true })); }}
+            onBlur={() => setTouched((t) => ({ ...t, type: true }))}
+            required
+            className={`mt-2 w-full rounded-xl border bg-white px-3.5 py-3 text-sm text-stone-900 outline-none transition focus:ring-2 ${
+              touched.type && typeError
+                ? 'border-red-400 focus:border-red-500 focus:ring-red-500/15'
+                : 'border-stone-200 focus:border-emerald-600 focus:ring-emerald-600/15'
+            }`}
+          >
+            <option value="">Selecciona un tipo</option>
+            {DOCUMENT_TYPES.map((type) => <option key={type} value={type}>{type}</option>)}
+          </select>
+        </label>
+        <FieldHint touched={touched.type} error={typeError} />
+      </div>
+      <div className="sm:col-span-2">
+        <label className="text-xs font-bold text-stone-700">
+          Adjuntar Archivo Digital (PDF / Imagen) <span className="text-red-500">*</span>
+          <span className={`mt-2 flex cursor-pointer items-center gap-3 rounded-xl border border-dashed p-4 text-sm text-stone-600 transition hover:border-emerald-500 hover:bg-emerald-50/30 ${
+            touched.file && fileError ? 'border-red-400 bg-red-50/20' : 'border-stone-300'
+          }`}>
+            <Upload className="h-5 w-5 text-emerald-600 shrink-0" />
+            <span className="truncate">{fileName || 'Haga clic para seleccionar archivo (PDF, JPG, PNG)'}</span>
+            <input
+              type="file"
+              accept=".pdf,image/*"
+              className="sr-only"
+              onChange={(event) => {
+                setFileName(event.target.files?.[0]?.name || '');
+                setTouched((t) => ({ ...t, file: true }));
+                event.target.value = '';
+              }}
+            />
+          </span>
+        </label>
+        <FieldHint touched={touched.file} error={fileError} hint="Formato PDF, JPG o PNG" />
+      </div>
+      <button
+        type="submit"
+        disabled={!isValid || submitting}
+        className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-800 px-6 py-3.5 text-sm font-bold text-white shadow-md transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-stone-200 disabled:text-stone-400 disabled:shadow-none sm:col-span-2 sm:justify-self-start"
+      >
+        {submitting ? 'Enviando...' : 'Enviar para Revisión'} <ArrowRight className="h-4 w-4" />
+      </button>
+    </form>
   );
 }
 
@@ -456,18 +524,45 @@ function DocumentsPanel({ user, documents, onSave }) {
 // Pestaña: Configuración y Datos del Perfil
 // ─────────────────────────────────────────────
 function SettingsPanel({ user, onSave }) {
-  const [form, setForm] = useState(() => ({
-    empresa: user?.empresa || '',
-    sector: user?.sector || '',
-    location: user?.location || '',
-    phone: user?.phone || '',
-    capacity: user?.capacity || '',
-  }));
+  const initialSnapshot = useMemo(
+    () => ({
+      empresa: user?.empresa || '',
+      sector: user?.sector || '',
+      location: user?.location || '',
+      phone: onlyDigits(user?.phone || '', 12),
+      capacity: user?.capacity || '',
+    }),
+    [user?.empresa, user?.sector, user?.location, user?.phone, user?.capacity],
+  );
+  const [form, setForm] = useState(initialSnapshot);
+  const [touched, setTouched] = useState({});
+  const [saving, setSaving] = useState(false);
 
-  const update = (key) => (event) => setForm((current) => ({ ...current, [key]: event.target.value }));
-  const handleSubmit = (event) => {
+  const hasChanges = JSON.stringify(form) !== JSON.stringify(initialSnapshot);
+  const errors = useMemo(() => ({
+    empresa: validateRequiredText(form.empresa, { label: 'la razón social o nombre', min: 2 }),
+    sector: validateRequiredText(form.sector, { label: 'el sector agroindustrial', min: 2 }),
+    location: validateRequiredText(form.location, { label: 'la ubicación', min: 2 }),
+    phone: validateNumericLength(form.phone, { label: 'el teléfono comercial', min: 7, max: 12 }),
+  }), [form]);
+  const isValid = Object.values(errors).every((v) => !v);
+
+  const update = (key, transform) => (event) => {
+    const val = transform ? transform(event.target.value) : event.target.value;
+    setForm((current) => ({ ...current, [key]: val }));
+  };
+  const touch = (key) => setTouched((t) => ({ ...t, [key]: true }));
+
+  const handleSubmit = async (event) => {
     event.preventDefault();
-    onSave(form);
+    setTouched({ empresa: true, sector: true, location: true, phone: true });
+    if (!isValid || !hasChanges || saving) return;
+    setSaving(true);
+    try {
+      await onSave(form);
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -478,45 +573,80 @@ function SettingsPanel({ user, onSave }) {
         description="Mantén al día la información operativa, capacidad de producción y datos de contacto."
         icon={Settings2}
       />
-      <form onSubmit={handleSubmit} className="max-w-3xl rounded-3xl border border-stone-200 bg-white p-6 shadow-sm sm:p-8">
+      <form onSubmit={handleSubmit} noValidate className="max-w-3xl rounded-3xl border border-stone-200 bg-white p-6 shadow-sm sm:p-8">
         <div className="grid gap-5 sm:grid-cols-2">
-          <label className="text-xs font-bold text-stone-700 sm:col-span-2">
-            {user?.tipo === 'persona' ? 'Nombre del Productor' : 'Razón Social o Nombre Comercial'}
-            <input
-              value={form.empresa}
-              onChange={update('empresa')}
-              required
-              maxLength={70}
-              className="mt-2 w-full rounded-xl border border-stone-200 px-4 py-3 text-sm text-stone-900 outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15"
-            />
-          </label>
-          <label className="text-xs font-bold text-stone-700">
-            Sector Agroindustrial Principal
-            <input
-              value={form.sector}
-              onChange={update('sector')}
-              placeholder="Ej. Café, Cacao, Frutas, Lácteos"
-              className="mt-2 w-full rounded-xl border border-stone-200 px-4 py-3 text-sm text-stone-900 outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15"
-            />
-          </label>
-          <label className="text-xs font-bold text-stone-700">
-            Ubicación (Municipio / Departamento)
-            <input
-              value={form.location}
-              onChange={update('location')}
-              placeholder="Ej. Pitalito, Huila"
-              className="mt-2 w-full rounded-xl border border-stone-200 px-4 py-3 text-sm text-stone-900 outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15"
-            />
-          </label>
-          <label className="text-xs font-bold text-stone-700">
-            Teléfono de Contacto / WhatsApp Comercial
-            <input
-              value={form.phone}
-              onChange={update('phone')}
-              placeholder="+57 300 000 0000"
-              className="mt-2 w-full rounded-xl border border-stone-200 px-4 py-3 text-sm text-stone-900 outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15"
-            />
-          </label>
+          <div className="sm:col-span-2">
+            <label className="text-xs font-bold text-stone-700">
+              {user?.tipo === 'persona' ? 'Nombre del Productor' : 'Razón Social o Nombre Comercial'} <span className="text-red-500">*</span>
+              <input
+                value={form.empresa}
+                onChange={update('empresa')}
+                onBlur={() => touch('empresa')}
+                required
+                maxLength={70}
+                className={`mt-2 w-full rounded-xl border px-4 py-3 text-sm text-stone-900 outline-none transition focus:ring-2 ${
+                  touched.empresa && errors.empresa
+                    ? 'border-red-400 focus:border-red-500 focus:ring-red-500/15'
+                    : 'border-stone-200 focus:border-emerald-600 focus:ring-emerald-600/15'
+                }`}
+              />
+            </label>
+            <FieldHint touched={touched.empresa} error={errors.empresa} hint="Mínimo 2 caracteres" />
+          </div>
+          <div>
+            <label className="text-xs font-bold text-stone-700">
+              Sector Agroindustrial Principal <span className="text-red-500">*</span>
+              <input
+                value={form.sector}
+                onChange={update('sector')}
+                onBlur={() => touch('sector')}
+                placeholder="Ej. Café, Cacao, Frutas, Lácteos"
+                className={`mt-2 w-full rounded-xl border px-4 py-3 text-sm text-stone-900 outline-none transition focus:ring-2 ${
+                  touched.sector && errors.sector
+                    ? 'border-red-400 focus:border-red-500 focus:ring-red-500/15'
+                    : 'border-stone-200 focus:border-emerald-600 focus:ring-emerald-600/15'
+                }`}
+              />
+            </label>
+            <FieldHint touched={touched.sector} error={errors.sector} />
+          </div>
+          <div>
+            <label className="text-xs font-bold text-stone-700">
+              Ubicación (Municipio / Departamento) <span className="text-red-500">*</span>
+              <input
+                value={form.location}
+                onChange={update('location')}
+                onBlur={() => touch('location')}
+                placeholder="Ej. Pitalito, Huila"
+                className={`mt-2 w-full rounded-xl border px-4 py-3 text-sm text-stone-900 outline-none transition focus:ring-2 ${
+                  touched.location && errors.location
+                    ? 'border-red-400 focus:border-red-500 focus:ring-red-500/15'
+                    : 'border-stone-200 focus:border-emerald-600 focus:ring-emerald-600/15'
+                }`}
+              />
+            </label>
+            <FieldHint touched={touched.location} error={errors.location} />
+          </div>
+          <div>
+            <label className="text-xs font-bold text-stone-700">
+              Teléfono de Contacto / WhatsApp Comercial <span className="text-red-500">*</span>
+              <input
+                type="text"
+                inputMode="numeric"
+                value={form.phone}
+                onChange={update('phone', (v) => onlyDigits(v, 12))}
+                onBlur={() => touch('phone')}
+                placeholder="3000000000"
+                maxLength={12}
+                className={`mt-2 w-full rounded-xl border px-4 py-3 text-sm text-stone-900 outline-none transition focus:ring-2 ${
+                  touched.phone && errors.phone
+                    ? 'border-red-400 focus:border-red-500 focus:ring-red-500/15'
+                    : 'border-stone-200 focus:border-emerald-600 focus:ring-emerald-600/15'
+                }`}
+              />
+            </label>
+            <FieldHint touched={touched.phone} error={errors.phone} hint="Solo números · 7 a 12 dígitos" />
+          </div>
           <label className="text-xs font-bold text-stone-700">
             Capacidad de Despacho Estimada
             <input
@@ -533,9 +663,10 @@ function SettingsPanel({ user, onSave }) {
         </div>
         <button
           type="submit"
-          className="mt-7 inline-flex items-center gap-2 rounded-xl bg-emerald-800 px-6 py-3.5 text-sm font-bold text-white shadow-md transition hover:bg-emerald-700"
+          disabled={!isValid || !hasChanges || saving}
+          className="mt-7 inline-flex items-center gap-2 rounded-xl bg-emerald-800 px-6 py-3.5 text-sm font-bold text-white shadow-md transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-stone-200 disabled:text-stone-400 disabled:shadow-none"
         >
-          <Check className="h-4 w-4" /> Guardar Cambios
+          <Check className="h-4 w-4" /> {saving ? 'Guardando...' : 'Guardar Cambios'}
         </button>
       </form>
     </section>

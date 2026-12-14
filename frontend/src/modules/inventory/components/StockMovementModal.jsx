@@ -11,6 +11,8 @@ import {
 import { toast } from 'sonner';
 import { useInventory } from '@/modules/inventory/context/InventoryContext';
 import { getStockStatus, STOCK_STATUS } from '@/modules/inventory/utils/inventory';
+import FieldHint from '@/shared/components/ui/FieldHint';
+import { onlyDigits } from '@/shared/utils/validators';
 
 const MOVEMENTS = [
   {
@@ -50,31 +52,36 @@ export default function StockMovementModal({ item, onClose }) {
   const [movement, setMovement] = useState('entrada');
   const [quantity, setQuantity] = useState('');
   const [note, setNote] = useState('');
+  const [touchedQty, setTouchedQty] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
   if (!item) return null;
   const status = STOCK_STATUS[getStockStatus(item)] || STOCK_STATUS.ok;
   const activeMovement = MOVEMENTS.find((entry) => entry.id === movement) || MOVEMENTS[0];
 
+  const getQtyError = () => {
+    const rawQty = String(quantity ?? '').trim();
+    if (!rawQty) return 'Ingresa una cantidad obligatoria.';
+    const value = Math.floor(Number(rawQty));
+    if (!Number.isFinite(value)) return 'Ingresa un número válido.';
+    if (movement === 'ajuste' ? value < 0 : value < 1) {
+      return movement === 'ajuste' ? 'No puede ser negativo.' : 'La cantidad mínima es 1.';
+    }
+    if (movement === 'salida' && value > item.stock) {
+      return `No puede superar el stock actual (${item.stock} ${item.unit}).`;
+    }
+    return '';
+  };
+
+  const qtyError = getQtyError();
+
   const handleSubmit = (event) => {
     event.preventDefault();
-    const rawQty = String(quantity ?? '').trim();
-    if (!rawQty) {
-      toast.error('Ingresa una cantidad obligatoria.');
-      return;
-    }
-    const value = Math.floor(Number(rawQty));
-    if (!Number.isFinite(value)) {
-      toast.error('Ingresa un número válido.');
-      return;
-    }
-    if (movement === 'ajuste' ? value < 0 : value < 1) {
-      toast.error(
-        movement === 'ajuste'
-          ? 'El stock ajustado no puede ser negativo.'
-          : 'La cantidad debe ser al menos 1.',
-      );
-      return;
-    }
+    setTouchedQty(true);
+    if (qtyError || submitting) return;
+
+    const value = Math.floor(Number(String(quantity).trim()));
+    setSubmitting(true);
 
     let result;
     if (movement === 'entrada') {
@@ -96,9 +103,11 @@ export default function StockMovementModal({ item, onClose }) {
     }
 
     if (!result?.ok) {
+      setSubmitting(false);
       toast.error(result?.error || 'No se pudo actualizar el inventario');
       return;
     }
+    setSubmitting(false);
 
     if (movement === 'umbral') {
       toast.success('Umbral actualizado', {
@@ -177,6 +186,7 @@ export default function StockMovementModal({ item, onClose }) {
                   type='button'
                   onClick={() => {
                     setMovement(entry.id);
+                    setTouchedQty(false);
                     setQuantity(
                       entry.id === 'ajuste'
                         ? String(item.stock)
@@ -203,17 +213,27 @@ export default function StockMovementModal({ item, onClose }) {
           </p>
 
           <label className='block text-xs font-bold text-stone-700'>
-            {movement === 'umbral' ? 'Nuevo umbral mínimo' : 'Cantidad'} ({item.unit})
+            {movement === 'umbral' ? 'Nuevo umbral mínimo' : 'Cantidad'} ({item.unit}) <span className='text-red-500'>*</span>
             <input
               autoFocus
-              type='number'
-              min={movement === 'umbral' ? 1 : 0}
-              step='1'
+              type='text'
+              inputMode='numeric'
               required
+              maxLength={9}
               value={quantity}
-              onChange={(event) => setQuantity(event.target.value)}
-              className='mt-1.5 w-full rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-3 text-sm text-stone-900 outline-none transition focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-600/15'
+              onChange={(event) => setQuantity(onlyDigits(event.target.value, 9))}
+              onBlur={() => setTouchedQty(true)}
+              className={`mt-1.5 w-full rounded-xl border bg-stone-50 px-3.5 py-3 text-sm text-stone-900 outline-none transition focus:bg-white focus:ring-2 ${
+                touchedQty && qtyError
+                  ? 'border-red-400 focus:border-red-500 focus:ring-red-500/15'
+                  : 'border-stone-200 focus:border-emerald-600 focus:ring-emerald-600/15'
+              }`}
               placeholder={movement === 'entrada' ? 'Ej. 500' : movement === 'salida' ? 'Ej. 50' : '0'}
+            />
+            <FieldHint
+              touched={touchedQty}
+              error={qtyError}
+              hint={movement === 'ajuste' ? 'Solo números enteros (0 o más)' : 'Solo números enteros (mínimo 1)'}
             />
           </label>
 
@@ -242,9 +262,10 @@ export default function StockMovementModal({ item, onClose }) {
           </button>
           <button
             type='submit'
-            className='flex-1 rounded-xl bg-emerald-700 px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-600 active:scale-[0.98]'
+            disabled={Boolean(qtyError) || submitting}
+            className='flex-1 rounded-xl bg-emerald-700 px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-600 active:scale-[0.98] disabled:cursor-not-allowed disabled:bg-stone-200 disabled:text-stone-400 disabled:shadow-none'
           >
-            Guardar movimiento
+            {submitting ? 'Guardando...' : 'Guardar movimiento'}
           </button>
         </footer>
       </form>

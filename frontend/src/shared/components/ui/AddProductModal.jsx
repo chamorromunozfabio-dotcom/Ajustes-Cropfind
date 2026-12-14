@@ -1,7 +1,9 @@
-﻿import { useState } from 'react';
+﻿import { useMemo, useState } from 'react';
 import { X, Plus, Pencil, ImageIcon, Check, Trash2, Upload, Star, Award, Camera } from 'lucide-react';
 import { categories } from '@/shared/data/mockData';
 import { useTimeout } from '@/shared/hooks/useTimeout';
+import FieldHint from '@/shared/components/ui/FieldHint';
+import { onlyDigits } from '@/shared/utils/validators';
 
 // Unidades coherentes según el tipo de producto: evita publicar café "por litros".
 const unitsByCategory = {
@@ -270,13 +272,29 @@ function DiscountFields({ form, set, setForm, validation }) {
 export default function AddProductModal({ onClose, onSave, onDelete, companyName, companyId, product }) {
   const isEditing = !!product;
   const schedule = useTimeout();
+  const initialFormSnapshot = useMemo(() => JSON.stringify(buildInitialForm(product)), [product]);
   const [form, setForm] = useState(() => buildInitialForm(product));
+  const [touched, setTouched] = useState({ name: false, price: false });
   const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [newCert, setNewCert] = useState('');
   const [reading, setReading] = useState(false);
 
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+  const touch = (key) => setTouched((t) => ({ ...t, [key]: true }));
+  const hasChanges = !isEditing || JSON.stringify(form) !== initialFormSnapshot;
+
+  const nameError = !form.name.trim()
+    ? 'Escribe el nombre del producto.'
+    : form.name.trim().length < 2
+      ? 'Mínimo 2 caracteres.'
+      : '';
+  const priceError = !String(form.price ?? '').trim()
+    ? 'Ingresa el precio.'
+    : Number(form.price) <= 0
+      ? 'El precio debe ser mayor a 0.'
+      : '';
 
   const unitOptions = (() => {
     const opts = unitsByCategory[form.category] || DEFAULT_UNITS;
@@ -285,8 +303,8 @@ export default function AddProductModal({ onClose, onSave, onDelete, companyName
 
   const validation = getFormValidation(form);
   const { hasPhoto, hasValidQty } = validation;
-  const canSubmit = Boolean(form.name.trim())
-    && Number(form.price) > 0
+  const canSubmit = !nameError
+    && !priceError
     && unitOptions.length > 0
     && hasPhoto
     && hasValidQty
@@ -327,11 +345,17 @@ export default function AddProductModal({ onClose, onSave, onDelete, companyName
 
   const removeCert = (cert) => setForm((f) => ({ ...f, certifications: f.certifications.filter((c) => c !== cert) }));
 
-  const handleSubmit = () => {
-    if (!canSubmit) return;
-    onSave(buildProductPayload({ product, form, companyId, companyName }));
-    setSaved(true);
-    schedule(() => setSaved(false), 900);
+  const handleSubmit = async () => {
+    setTouched({ name: true, price: true });
+    if (!canSubmit || saving || (isEditing && !hasChanges)) return;
+    setSaving(true);
+    try {
+      await onSave(buildProductPayload({ product, form, companyId, companyName }));
+      setSaved(true);
+      schedule(() => setSaved(false), 900);
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleDelete = () => {
@@ -434,14 +458,20 @@ export default function AddProductModal({ onClose, onSave, onDelete, companyName
 
           <div className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-stone-500 mb-1.5">Nombre del producto</label>
+              <label className="block text-xs font-semibold text-stone-500 mb-1.5">Nombre del producto <span className="text-red-500">*</span></label>
               <input
                 value={form.name}
                 onChange={set('name')}
+                onBlur={() => touch('name')}
                 maxLength={60}
                 placeholder="Ej: Cacao Fino de Aroma 58%"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm bg-stone-50 focus:bg-white focus:outline-none focus:border-green-500 focus:ring-2 focus:ring-green-500/20 transition-all"
+                className={`w-full px-3.5 py-2.5 rounded-xl border text-sm bg-stone-50 focus:bg-white focus:outline-none focus:ring-2 transition-all ${
+                  touched.name && nameError
+                    ? 'border-red-400 focus:border-red-500 focus:ring-red-500/20'
+                    : 'border-stone-200 focus:border-green-500 focus:ring-green-500/20'
+                }`}
               />
+              <FieldHint touched={touched.name} error={nameError} hint="Mínimo 2 caracteres" />
             </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -477,15 +507,22 @@ export default function AddProductModal({ onClose, onSave, onDelete, companyName
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-stone-500 mb-1.5">Precio por {form.unit} (COP)</label>
+                <label className="block text-xs font-semibold text-stone-500 mb-1.5">Precio por {form.unit} (COP) <span className="text-red-500">*</span></label>
                 <input
-                  type="number"
-                  min="0"
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={10}
                   value={form.price}
-                  onChange={set('price')}
+                  onChange={(e) => setForm((f) => ({ ...f, price: onlyDigits(e.target.value, 10) }))}
+                  onBlur={() => touch('price')}
                   placeholder="250000"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm bg-stone-50 focus:bg-white focus:outline-none focus:border-green-500 focus:ring-2 focus:ring-green-500/20 transition-all"
+                  className={`w-full px-3.5 py-2.5 rounded-xl border text-sm bg-stone-50 focus:bg-white focus:outline-none focus:ring-2 transition-all ${
+                    touched.price && priceError
+                      ? 'border-red-400 focus:border-red-500 focus:ring-red-500/20'
+                      : 'border-stone-200 focus:border-green-500 focus:ring-green-500/20'
+                  }`}
                 />
+                <FieldHint touched={touched.price} error={priceError} hint="Solo números · mayor a 0 COP" />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-stone-500 mb-1.5">Subcategoría</label>
@@ -619,16 +656,21 @@ export default function AddProductModal({ onClose, onSave, onDelete, companyName
 
             <button
               onClick={handleSubmit}
-              disabled={!canSubmit || reading}
+              disabled={!canSubmit || reading || saving || (isEditing && !hasChanges)}
               className={`w-full flex items-center justify-center gap-2 py-3 rounded-xl text-white font-bold text-sm transition-all duration-200 active:scale-95 shadow-lg ${
                 saved
                   ? 'bg-green-600'
-                  : !canSubmit || reading
+                  : !canSubmit || reading || saving || (isEditing && !hasChanges)
                     ? 'bg-stone-200 text-stone-400 shadow-none cursor-not-allowed'
                     : 'bg-green-700 hover:bg-green-600 shadow-green-900/20'
               }`}
             >
-              {saved ? (
+              {saving ? (
+                <>
+                  <Check className="w-4 h-4 animate-pulse" />
+                  Guardando...
+                </>
+              ) : saved ? (
                 <>
                   <Check className="w-4 h-4" />
                   ¡Guardado!
