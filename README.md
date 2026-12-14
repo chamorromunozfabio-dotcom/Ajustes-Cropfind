@@ -4,13 +4,14 @@
 
 ### El centro comercial digital de la agroindustria colombiana 🇨🇴
 
-CropFind conecta empresas del sector agro para que **muestren su trabajo**, **ofrezcan sus
+CropFind conecta empresas y fincas del sector agro para que **muestren su trabajo**, **ofrezcan sus
 productos**, **descubran proveedores** y **cierren relaciones comerciales B2B**.
 
 [![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)](https://react.dev)
 [![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white)](https://vite.dev)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind-4-06B6D4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
-[![Supabase](https://img.shields.io/badge/Supabase-opcional-3ECF8E?logo=supabase&logoColor=white)](https://supabase.com)
+[![NestJS](https://img.shields.io/badge/NestJS-12-E0234E?logo=nestjs&logoColor=white)](https://nestjs.com)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org)
 
 </div>
 
@@ -18,14 +19,37 @@ productos**, **descubran proveedores** y **cierren relaciones comerciales B2B**.
 
 ## 📑 Índice
 
+- [🗂️ Estructura del repositorio](#️-estructura-del-repositorio)
 - [✨ Características](#-características)
 - [🧰 Stack](#-stack)
 - [📦 Requisitos](#-requisitos)
 - [🚀 Puesta en marcha](#-puesta-en-marcha)
-- [🗂️ Estructura del proyecto](#️-estructura-del-proyecto)
-- [🧭 Rutas](#-rutas)
+- [🧭 Rutas del frontend](#-rutas-del-frontend)
 - [🏗️ Arquitectura](#️-arquitectura)
 - [📜 Licencia](#-licencia)
+
+---
+
+## 🗂️ Estructura del repositorio
+
+```text
+CropFind-2.0/
+├── frontend/                  # Aplicación web React + Vite (arquitectura modular)
+│   └── src/
+│       ├── modules/           # Módulos por dominio (auth, home, market, store, inventory, cart, following, news)
+│       ├── shared/            # Componentes, hooks, servicios y utilidades compartidas
+│       ├── App.jsx
+│       ├── main.jsx
+│       └── index.css
+├── backend/                   # API REST en NestJS + Prisma + PostgreSQL (arquitectura modular)
+│   ├── prisma/                # schema.prisma, migraciones y seed
+│   └── src/
+│       ├── modules/           # Módulos por dominio (auth, users, verification, products, inventory, orders, follows, notifications, health)
+│       └── shared/            # config/, decorators/, guards/, prisma/
+├── docs/                      # Documentación técnica, plan del backend y bitácora de avances
+├── README.md
+└── Requerimientos CropFind.txt
+```
 
 ---
 
@@ -33,13 +57,14 @@ productos**, **descubran proveedores** y **cierren relaciones comerciales B2B**.
 
 | Módulo | Ruta | Descripción |
 | ------ | ---- | ----------- |
-| 🏠 **Inicio** | `/` | Hero, ticker de precios, explorador de sectores, prueba social, carrusel de cosecha del mes, calculadora logística y novedades. |
-| 🛒 **Mercado** | `/empresas` | Catálogo de productos con búsqueda global, filtros por sector, tema oscuro, carrito flotante y ficha detallada. |
-| 🏪 **Locales** | `/empresa/:slug` | Perfil público de cada empresa: catálogo, información, certificaciones, reconocimientos y contacto. |
-| 🤝 **Oportunidades** | `/oportunidades` | Pestañas **Cosechas** y **Subastas**: publicación de solicitudes/ofertas y pujas demo en lotes de cosecha futura. |
-| 🏬 **Mi Local** | `/mi-local` | Panel de la empresa autenticada: perfil, configuración, documentación y gestión de tienda. |
+| 🏠 **Inicio** | `/` | Hero, ticker de precios, explorador de sectores, prueba social, carrusel de cosecha del mes y novedades. |
+| 🔐 **Acceso** | `/auth` | Inicio de sesión y registro de empresas/productores (demo y en transición a API). |
+| 🛒 **Mercado y Fincas** | `/empresas`, `/fincas` | Catálogo de fincas y productos con filtros por sector, tema oscuro, carrito flotante y vistas de detalle. |
+| 🏪 **Locales** | `/empresa/:slug`, `/empresas/:slug` | Perfil público de cada empresa: catálogo, certificaciones, reconocimientos, capacidad operativa y contacto. |
+| 🏬 **Mi Local** | `/mi-local` | Panel de la empresa autenticada: perfil, documentación legal, transacciones y gestión de tienda. |
+| 🧾 **Gestión de Tienda** | `/mi-local/tienda` | Administración del catálogo propio de productos. |
 | 📦 **Inventario y agente** | `/mi-local/inventario` | Stock por producto, alertas de umbral, reposición guiada con **AgroStock AI** y WhatsApp demo. Ver [documentación](docs/INVENTARIO_AGENTE_IA_DEMO.md). |
-| 📰 **Noticias** | `/noticias` | Contenido agro con servicio de datos opcional (Supabase). |
+| 📰 **Noticias** | `/noticias` | Contenido agro con servicio de datos opcional (Supabase o dataset local). |
 | ⭐ **Siguiendo** | `/siguiendo` | Empresas seguidas y notificaciones internas. |
 
 ---
@@ -48,129 +73,78 @@ productos**, **descubran proveedores** y **cierren relaciones comerciales B2B**.
 
 | Área | Tecnología |
 | ---- | ---------- |
-| ⚛️ **UI** | React 19 |
-| ⚡ **Build** | Vite 8 (`@vitejs/plugin-react`) |
-| 🧭 **Ruteo** | React Router 7 |
-| 🎨 **Estilos** | Tailwind CSS 4 · CSS-first, sin `tailwind.config` |
-| 🎞️ **Animación** | `motion` (`motion/react`) |
-| 🖼️ **Iconos** | `lucide-react` |
-| 🔔 **Notificaciones** | `sonner` |
-| 🗄️ **Backend** | Supabase (cliente opcional) |
-| 🧹 **Lint** | oxlint |
+| ⚛️ **Frontend UI** | React 19 + Vite 8 + React Router 7 + Tailwind CSS 4 (`@tailwindcss/vite`) |
+| 🎞️ **Animación e iconos** | `motion` (`motion/react`), `lucide-react`, `sonner` |
+| 🚀 **Backend API** | NestJS 12 (TypeScript estricto + ESM), `helmet`, `class-validator` |
+| 🗄️ **Base de datos** | PostgreSQL + Prisma ORM (en construcción) |
+| 🧹 **Lint & Test** | `oxlint` (frontend y backend) + `vitest` (backend) |
 
 ---
 
 ## 📦 Requisitos
 
-- 🟢 **Node.js** 20+ (recomendado 22)
+- 🟢 **Node.js** 20+ (recomendado 22+)
 - 📥 **npm**
+- 🐳 **Docker** (para PostgreSQL local en desarrollo)
 
 ---
 
 ## 🚀 Puesta en marcha
 
-**1️⃣ Instala las dependencias**
+### Frontend (`frontend/`)
 
 ```bash
-npm install
+npm --prefix frontend install
+npm --prefix frontend run dev
 ```
 
-**2️⃣ Configura el entorno** _(opcional)_
+*(Opcional)* Crea `frontend/.env.local` tomando como base `frontend/.env.example` si deseas configurar `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` o `VITE_USERWAY_ACCOUNT`.
 
-Crea un `.env.local` en la raíz. Sin este archivo, la app funciona en **modo demo** con
-datos de ejemplo y Supabase queda deshabilitado.
+| Script | Descripción |
+| ------ | ----------- |
+| `npm --prefix frontend run dev` | Servidor de desarrollo en `http://127.0.0.1:5173` |
+| `npm --prefix frontend run build` | Build de producción en `frontend/dist/` |
+| `npm --prefix frontend run lint` | Analiza el código con `oxlint` |
 
-```dotenv
-VITE_SUPABASE_URL=https://tu-proyecto.supabase.co
-VITE_SUPABASE_ANON_KEY=tu-anon-key
-VITE_USERWAY_ACCOUNT=tu-id-de-cuenta-userway
-```
-
-Para activar el botón de accesibilidad de UserWay, configura `VITE_USERWAY_ACCOUNT` con el
-identificador `data-account` de tu widget, tanto en `.env.local` como en las variables de entorno
-de Vercel para los entornos que quieras publicar. Si se deja vacío, el widget no se carga.
-
-**3️⃣ Levanta el entorno de desarrollo**
+### Backend (`backend/`)
 
 ```bash
-npm run dev
+npm --prefix backend install
+npm --prefix backend run start:dev
 ```
 
-### 🧾 Scripts disponibles
-
-| Comando | Descripción |
-| ------- | ----------- |
-| `npm run dev` | 🟢 Servidor de desarrollo en `http://127.0.0.1:5173` |
-| `npm run build` | 🏗️ Build de producción en `dist/` |
-| `npm run preview` | 👀 Sirve localmente el build de producción |
-| `npm run lint` | 🧹 Analiza el código con oxlint |
+| Script | Descripción |
+| ------ | ----------- |
+| `npm --prefix backend run start:dev` | Servidor NestJS en modo desarrollo (`http://127.0.0.1:3000`) |
+| `npm --prefix backend run build` | Compila el proyecto en `backend/dist/` |
+| `npm --prefix backend run lint` | Analiza el código con `oxlint --type-aware` |
+| `npm --prefix backend run test` | Ejecuta las pruebas con `vitest` |
 
 ---
 
-## 🗂️ Estructura del proyecto
-
-```text
-src/
-├── components/
-│   ├── auctions/    🧾 Tarjetas y modal de subasta
-│   ├── auth/        🔐 Modal de login y registro (usuarios demo)
-│   ├── cart/        🛒 Carrito flotante
-│   ├── home/        🏠 Secciones de la portada
-│   ├── inventory/   📦 Agente, movimientos y WhatsApp demo
-│   ├── layout/      🧱 Header flotante, hero de página, footer
-│   ├── market/      🛍️ Secciones y tarjetas del mercado
-│   ├── news/        📰 Tarjetas de noticias
-│   ├── search/      🔍 Buscador global
-│   └── ui/          🧩 Modales y piezas reutilizables
-├── context/         🧠 Estado global (Auth, Cart, Follow, Inventory, Opportunity, Application)
-├── data/            📚 Datos de ejemplo (mock) y catálogos
-├── hooks/           🪝 Hooks propios (carrusel, noticias, timeouts)
-├── pages/           📄 Vistas asociadas a cada ruta
-├── services/        🔌 Cliente de Supabase y servicios de datos
-├── types/           🏷️ Definiciones de tipos (JSDoc)
-└── utils/           🧮 Utilidades (subastas, ranking, reconocimientos)
-```
-
----
-
-## 🧭 Rutas
+## 🧭 Rutas del frontend
 
 | Ruta | Página |
 | ---- | ------ |
-| `/` | 🏠 Inicio |
-| `/empresas` | 🛒 Mercado |
-| `/empresa/:slug` | 🏪 Local de empresa |
-| `/oportunidades` | 🤝 Oportunidades |
-| `/noticias` | 📰 Noticias |
-| `/siguiendo` | ⭐ Empresas seguidas |
-| `/mi-local` | 🏬 Panel de la empresa |
-| `/mi-local/tienda` | 🧾 Gestión de tienda |
-| `/mi-local/inventario` | 📦 Inventario y agente AgroStock AI |
-
-> 💤 Las páginas se cargan de forma diferida con `React.lazy` + `Suspense`.
+| `/` | `HomePage` |
+| `/auth` | `AuthPage` |
+| `/empresas`, `/fincas`, `/fincas/:slug` | `MarketplacePage` |
+| `/fincas/:slug/detail` | `FincaDetailPage` |
+| `/fincas/:slug/detail/productos/:productId` | `FarmProductDetailPage` |
+| `/empresa/:slug`, `/empresas/:slug` | `StorePage` |
+| `/noticias` | `NewsPage` |
+| `/siguiendo` | `FollowingPage` |
+| `/mi-local` | `MyLocalPage` |
+| `/mi-local/tienda` | `StoreManagementPage` |
+| `/mi-local/inventario` | `InventoryPage` |
 
 ---
 
 ## 🏗️ Arquitectura
 
-- 🧠 **Estado global con Context API** — `AuthProvider` (sesión y datos de empresa),
-  `CartProvider` (carrito), `FollowProvider` (empresas seguidas y notificaciones),
-  `InventoryProvider` (stock, alertas y agente) y `OpportunityProvider`
-  (oportunidades publicadas). El estado persistente se guarda en `localStorage`.
-- 📦 **Inventario** — Cada empresa tiene su propio stock en
-  `cropfind_inventory_v1_<userId>`. El agente **AgroStock AI** es determinista,
-  sin LLM ni API keys, y el WhatsApp funciona como demo mediante `wa.me`. Ver
-  `docs/INVENTARIO_AGENTE_IA_DEMO.md`.
-- 📚 **Datos** — La app funciona con datos de ejemplo en `src/data/mockData.js`. El
-  catálogo de noticias puede alimentarse desde Supabase vía
-  `src/services/noticiasService.js`; sin configuración, usa el dataset local.
-- 🎨 **Estilos** — Tailwind CSS 4 configurado en `src/index.css` (`@theme`,
-  `@custom-variant`). La paleta de marca vive en variables CSS (`--color-agro-*`,
-  `--color-earth-*`). El tema oscuro del Mercado se activa con la clase `.mercado-dark`.
-- 🧱 **Header flotante** — La altura de la cabecera se expone en `--header-h` para que
-  cada página reserve su espacio (`pt-[calc(var(--header-h)_+_1rem)]`).
-- ♿ **Accesibilidad** — Modales con bloqueo de scroll y cierre con `Escape`, timers con
-  limpieza vía `useTimeout`, y etiquetas `aria-*` en controles interactivos.
+- **Frontend modular (`frontend/src/modules/` + `frontend/src/shared/`):** cada dominio concentra sus páginas, componentes, contexto, hooks y utilidades. El estado persistente demo vive en `localStorage` y se migrará progresivamente a la API.
+- **Backend (`backend/`):** API REST modular en NestJS con validación de entorno al arrancar, `helmet`, CORS restringido al origen del frontend y `ValidationPipe` global.
+- **Documentación y registro:** consulta [docs/PLAN_BACKEND.md](docs/PLAN_BACKEND.md) y [docs/REGISTRO_AVANCES.md](docs/REGISTRO_AVANCES.md).
 
 ---
 

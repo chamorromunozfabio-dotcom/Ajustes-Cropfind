@@ -1,0 +1,207 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum AccountType {
+  empresa
+  persona
+}
+
+enum VerificationStatus {
+  not_submitted
+  pending
+  verified
+  needs_correction
+}
+
+enum StockMovementType {
+  IN
+  OUT
+  ADJUST
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  SHIPPED
+  COMPLETED
+  CANCELLED
+}
+
+model User {
+  id           Int         @id @default(autoincrement())
+  email        String      @unique
+  passwordHash String
+  role         UserRole    @default(USER)
+  tipo         AccountType @default(empresa)
+  empresa      String
+  slug         String      @unique
+  sector       String      @default("Agro")
+  location     String      @default("")
+  nit          String?
+  phone        String?
+  employees    String?
+  capacity     String?
+  description  String?
+  verified     Boolean     @default(false)
+  newCompany   Boolean     @default(false)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  refreshTokens         RefreshToken[]
+  verificationDocuments VerificationDocument[]
+  products              Product[]
+  inventoryItems        InventoryItem[]
+  stockMovements        StockMovement[]
+  orders                Order[]
+  following             Follow[]               @relation("UserFollows")
+  notifications         Notification[]
+}
+
+model RefreshToken {
+  id        Int       @id @default(autoincrement())
+  userId    Int
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model VerificationDocument {
+  id             Int                @id @default(autoincrement())
+  userId         Int                @unique
+  status         VerificationStatus @default(pending)
+  correctionNote String?
+  docs           Json               @default("[]")
+  submittedAt    DateTime           @default(now())
+  reviewedAt     DateTime?
+  updatedAt      DateTime           @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Product {
+  id             Int      @id @default(autoincrement())
+  ownerId        Int
+  name           String
+  category       String
+  price          Int
+  unit           String   @default("kg")
+  availableQty   Int      @default(0)
+  availability   String   @default("Disponible")
+  description    String   @default("")
+  cover          String?
+  photos         Json     @default("[]")
+  tags           Json     @default("[]")
+  certifications Json     @default("[]")
+  featured       Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  owner         User            @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  inventoryItem InventoryItem?
+  orderItems    OrderItem[]
+
+  @@index([ownerId])
+  @@index([category])
+}
+
+model InventoryItem {
+  id             Int      @id @default(autoincrement())
+  ownerId        Int
+  productId      Int      @unique
+  stock          Int      @default(0)
+  threshold      Int      @default(10)
+  autoOutOfStock Boolean  @default(true)
+  updatedAt      DateTime @updatedAt
+
+  owner     User            @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  product   Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  movements StockMovement[]
+
+  @@index([ownerId])
+}
+
+model StockMovement {
+  id              Int               @id @default(autoincrement())
+  ownerId         Int
+  inventoryItemId Int
+  type            StockMovementType
+  quantity        Int
+  note            String?
+  createdAt       DateTime          @default(now())
+
+  owner         User          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  inventoryItem InventoryItem @relation(fields: [inventoryItemId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId])
+  @@index([inventoryItemId])
+}
+
+model Order {
+  id        Int         @id @default(autoincrement())
+  buyerId   Int
+  status    OrderStatus @default(PENDING)
+  totalCop  Int         @default(0)
+  notes     String?
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  buyer User        @relation(fields: [buyerId], references: [id], onDelete: Cascade)
+  items OrderItem[]
+
+  @@index([buyerId])
+}
+
+model OrderItem {
+  id        Int @id @default(autoincrement())
+  orderId   Int
+  productId Int
+  qty       Int
+  unitPrice Int
+
+  order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@index([orderId])
+  @@index([productId])
+}
+
+model Follow {
+  id         Int      @id @default(autoincrement())
+  followerId Int
+  targetSlug String
+  createdAt  DateTime @default(now())
+
+  follower User @relation("UserFollows", fields: [followerId], references: [id], onDelete: Cascade)
+
+  @@unique([followerId, targetSlug])
+  @@index([targetSlug])
+}
+
+model Notification {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  title     String
+  message   String
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}

@@ -1,0 +1,32 @@
+export const SAFE_USER_SELECT = {
+  id: true,
+  email: true,
+  role: true,
+  tipo: true,
+  empresa: true,
+  slug: true,
+  sector: true,
+  location: true,
+  nit: true,
+  phone: true,
+  employees: true,
+  capacity: true,
+  description: true,
+  verified: true,
+  newCompany: true,
+  createdAt: true,
+} as const;
+
+export const PUBLIC_COMPANY_SELECT = {
+  id: true,
+  tipo: true,
+  empresa: true,
+  slug: true,
+  sector: true,
+  location: true,
+  employees: true,
+  capacity: true,
+  description: true,
+  verified: true,
+  createdAt: true,
+} as const;
